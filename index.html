@@ -1086,24 +1086,41 @@
         maxMistakes: 3
       };
 
+      const STORAGE_KEYS = {
+        sound: "shutter-hero-sound",
+        best: "shutter-hero-best"
+      };
+
+      const SHUTTER_LABELS = [
+        "완전 개장",
+        "거의 열림",
+        "부분 영업 중",
+        "반쯤 닫힘",
+        "폐점 준비",
+        "영업 종료"
+      ];
+
+      const COMBO_CLASSES = ["", "combo-warm", "combo-hot", "combo-max"];
+      const COMBO_BURST_CLASSES = ["", "", "hot", "max"];
+
       const PATTERNS = {
         easy: [
-          ["up", null, "down", null],
-          ["down", null, "up", null],
-          ["up", null, "up", "down", null],
-          ["down", null, "down", "up", null]
+          [["up", 2], ["down", 2]],
+          [["down", 2], ["up", 2]],
+          [["up", 1], ["up", 2], ["down", 2]],
+          [["down", 1], ["down", 2], ["up", 2]]
         ],
         normal: [
-          ["up", "down", null, "up"],
-          ["down", "up", null, "down"],
-          ["up", "up", null, "down"],
-          ["down", "down", null, "up"]
+          [["up", 1.5], ["down", 1], ["up", 1.5]],
+          [["down", 1.5], ["up", 1], ["down", 1.5]],
+          [["up", 1], ["up", 2], ["down", 1]],
+          [["down", 1], ["down", 2], ["up", 1]]
         ],
         hard: [
-          ["up", "down", "up", null],
-          ["down", "up", "down", null],
-          ["up", "up", "down", "up"],
-          ["down", "down", "up", "down"]
+          [["up", 1], ["down", 1], ["up", 1], ["down", 1]],
+          [["down", 1], ["up", 1], ["down", 1], ["up", 1]],
+          [["up", 1.5], ["up", 1], ["down", 1], ["up", 1.5]],
+          [["down", 1.5], ["down", 1], ["up", 1], ["down", 1.5]]
         ]
       };
 
@@ -1165,24 +1182,31 @@
       };
       const rails = [els.leftRail, els.rightRail];
 
+      function createSessionState() {
+        return {
+          phase: "idle",
+          startTime: 0,
+          elapsedMs: 0,
+          score: 0,
+          combo: 0,
+          maxCombo: 0,
+          mistakes: 0,
+          closures: 0,
+          lastClosureScore: 0,
+          shutterLevel: CONFIG.initialShutterLevel,
+          plannedShutterLevel: CONFIG.initialShutterLevel,
+          bpm: CONFIG.startBpm,
+          notes: [],
+          beats: [],
+          nextBeatTime: 0,
+          pattern: [],
+          patternIndex: 0,
+          pausedAt: 0
+        };
+      }
+
       const state = {
-        phase: "idle",
-        startTime: 0,
-        elapsedMs: 0,
-        score: 0,
-        combo: 0,
-        maxCombo: 0,
-        mistakes: 0,
-        closures: 0,
-        lastClosureScore: 0,
-        shutterLevel: CONFIG.initialShutterLevel,
-        plannedShutterLevel: CONFIG.initialShutterLevel,
-        bpm: CONFIG.startBpm,
-        notes: [],
-        beats: [],
-        nextBeatTime: 0,
-        pattern: [],
-        patternIndex: 0,
+        ...createSessionState(),
         frameId: 0,
         feedbackTimer: 0,
         comboTimer: 0,
@@ -1191,8 +1215,7 @@
         shutterTimer: 0,
         boardTimer: 0,
         lastBoardTitle: "",
-        pausedAt: 0,
-        soundEnabled: localStorage.getItem("shutter-heaven-sound") !== "off"
+        soundEnabled: localStorage.getItem(STORAGE_KEYS.sound) !== "off"
       };
 
       let audioContext = null;
@@ -1299,9 +1322,9 @@
       }
 
       function playComboSound(combo) {
-        const milestone = combo === 5 || (combo >= 10 && combo % 10 === 0);
-        if (!milestone) return;
-        const notes = combo >= 20 ? [660, 880, 1100] : combo >= 10 ? [620, 820, 1040] : [600, 800];
+        if (!isComboMilestone(combo)) return;
+        const tier = comboTier(combo);
+        const notes = tier >= 3 ? [660, 880, 1100] : tier >= 2 ? [620, 820, 1040] : [600, 800];
         notes.forEach((frequency, index) => {
           playTone({ frequency, endFrequency: frequency * 1.04, duration: .105, volume: .052, type: "sine", delay: .08 + index * .055 });
         });
@@ -1326,7 +1349,7 @@
 
       function toggleSound() {
         state.soundEnabled = !state.soundEnabled;
-        localStorage.setItem("shutter-heaven-sound", state.soundEnabled ? "on" : "off");
+        localStorage.setItem(STORAGE_KEYS.sound, state.soundEnabled ? "on" : "off");
 
         if (state.soundEnabled) {
           const context = ensureAudio();
@@ -1358,19 +1381,23 @@
       }
 
       function updateHud() {
-        els.time.textContent = formatTime(state.elapsedMs);
+        updateElapsedTime();
         els.score.textContent = `${state.score}회`;
         els.combo.textContent = String(state.combo);
         els.mistakes.textContent = `${state.mistakes} / ${CONFIG.maxMistakes}`;
       }
 
+      function updateElapsedTime() {
+        els.time.textContent = formatTime(state.elapsedMs);
+      }
+
       function setShutter(level, animate = true) {
         state.shutterLevel = Math.max(0, Math.min(CONFIG.shutterSteps, level));
         els.shutter.style.transitionDuration = animate ? "220ms" : "0ms";
-        els.shutter.style.transform = `translateY(${(state.shutterLevel - CONFIG.shutterSteps) * 20}%)`;
+        const stepPercent = 100 / CONFIG.shutterSteps;
+        els.shutter.style.transform = `translateY(${(state.shutterLevel - CONFIG.shutterSteps) * stepPercent}%)`;
 
-        const labels = ["완전 개장", "거의 열림", "부분 영업 중", "반쯤 닫힘", "폐점 준비", "영업 종료"];
-        els.shutterStatus.textContent = labels[state.shutterLevel];
+        els.shutterStatus.textContent = SHUTTER_LABELS[state.shutterLevel];
       }
 
       function createBoardPost(title, meta) {
@@ -1436,9 +1463,7 @@
 
       function nextPatternStep() {
         if (state.patternIndex >= state.pattern.length) choosePattern();
-        let action = state.pattern[state.patternIndex++];
-
-        if (action === null) return null;
+        let [action, beatsAfter] = state.pattern[state.patternIndex++];
 
         const closureAssist = state.score - state.lastClosureScore >= CONFIG.closureAssistAfter;
         if (closureAssist && state.plannedShutterLevel >= 2 && state.plannedShutterLevel < CONFIG.shutterSteps) {
@@ -1447,7 +1472,7 @@
         if (state.plannedShutterLevel === 0) action = "down";
         if (state.plannedShutterLevel === CONFIG.shutterSteps) action = "up";
         state.plannedShutterLevel += action === "up" ? -1 : 1;
-        return action;
+        return { action, beatsAfter };
       }
 
       function beatInterval() {
@@ -1476,16 +1501,22 @@
           right
         };
         state.notes.push(note);
+        return note;
       }
 
       function fillTimeline(now) {
         const horizon = now + beatInterval() * CONFIG.approachBeats;
         while (state.nextBeatTime <= horizon) {
           const targetTime = state.nextBeatTime;
-          const action = nextPatternStep();
-          state.beats.push({ targetTime, action, pulsed: false });
-          if (action) createScheduledNote(action, targetTime);
-          state.nextBeatTime += beatInterval();
+          const { action, beatsAfter } = nextPatternStep();
+          const interval = beatInterval();
+          const note = createScheduledNote(action, targetTime);
+          state.beats.push({ targetTime, note, pulsed: false });
+
+          for (let offset = 1; offset < beatsAfter; offset += 1) {
+            state.beats.push({ targetTime: targetTime + interval * offset, note: null, pulsed: false });
+          }
+          state.nextBeatTime += interval * beatsAfter;
         }
       }
 
@@ -1523,13 +1554,12 @@
         state.beats
           .filter((beat) => beat.targetTime > afterTime)
           .forEach((beat) => {
-            if (!beat.action) return;
+            if (!beat.note) return;
 
-            let action = beat.action;
+            let action = beat.note.action;
             if (plannedLevel === 0) action = "down";
             if (plannedLevel === CONFIG.shutterSteps) action = "up";
-            beat.action = action;
-            setNoteAction(state.notes.find((note) => note.targetTime === beat.targetTime), action);
+            setNoteAction(beat.note, action);
             plannedLevel += action === "up" ? -1 : 1;
           });
 
@@ -1538,11 +1568,7 @@
 
       function pulseBeat() {
         clearTimeout(state.beatTimer);
-        rails.forEach((rail) => {
-          rail.classList.remove("beat-pulse");
-          void rail.offsetWidth;
-          rail.classList.add("beat-pulse");
-        });
+        rails.forEach((rail) => restartClassAnimation(rail, "beat-pulse"));
         state.beatTimer = window.setTimeout(() => {
           rails.forEach((rail) => rail.classList.remove("beat-pulse"));
         }, 310);
@@ -1550,15 +1576,13 @@
 
       function kickShutter(kind, perfect = false) {
         clearTimeout(state.shutterTimer);
-        els.shutter.classList.remove(
+        restartClassAnimation(els.shutter, kind, [
           "shutter-hit-up",
           "shutter-hit-down",
           "shutter-missed",
           "shutter-closure",
           "shutter-perfect"
-        );
-        void els.shutter.offsetWidth;
-        els.shutter.classList.add(kind);
+        ]);
         if (perfect) els.shutter.classList.add("shutter-perfect");
         state.shutterTimer = window.setTimeout(() => {
           els.shutter.classList.remove(kind, "shutter-perfect");
@@ -1580,13 +1604,15 @@
         return randomOf(freshMessages.length > 0 ? freshMessages : messages);
       }
 
+      function restartClassAnimation(element, activeClass, resetClasses = [activeClass]) {
+        element.classList.remove(...resetClasses);
+        void element.offsetWidth;
+        element.classList.add(activeClass);
+      }
+
       function flashRails(kind) {
         clearTimeout(state.railTimer);
-        rails.forEach((rail) => {
-          rail.classList.remove("hit-up", "hit-down", "missed");
-          void rail.offsetWidth;
-          rail.classList.add(kind);
-        });
+        rails.forEach((rail) => restartClassAnimation(rail, kind, ["hit-up", "hit-down", "missed"]));
         state.railTimer = window.setTimeout(() => {
           rails.forEach((rail) => rail.classList.remove(kind));
         }, 430);
@@ -1597,7 +1623,7 @@
       }
 
       function spawnHitBurst(action, perfect, combo) {
-        const tier = combo >= 20 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0;
+        const tier = comboTier(combo);
         const particleCount = perfect || tier > 0 ? 6 + tier * 2 : 0;
 
         rails.forEach((rail) => {
@@ -1634,34 +1660,35 @@
       }
 
       function comboTier(combo) {
-        if (combo >= 20) return "combo-max";
-        if (combo >= 10) return "combo-hot";
-        if (combo >= 5) return "combo-warm";
-        return "";
+        if (combo >= 20) return 3;
+        if (combo >= 10) return 2;
+        if (combo >= 5) return 1;
+        return 0;
+      }
+
+      function isComboMilestone(combo) {
+        return combo === 5 || (combo >= 10 && combo % 10 === 0);
       }
 
       function applyComboAtmosphere() {
         const tier = comboTier(state.combo);
         rails.forEach((rail) => {
-          rail.classList.remove("combo-warm", "combo-hot", "combo-max");
-          if (tier) rail.classList.add(tier);
+          rail.classList.remove(...COMBO_CLASSES.slice(1));
+          if (tier) rail.classList.add(COMBO_CLASSES[tier]);
         });
         els.comboItem.classList.toggle("combo-active", state.combo >= 5);
       }
 
       function pulseComboCount() {
-        els.comboItem.classList.remove("combo-pulse");
-        void els.comboItem.offsetWidth;
-        els.comboItem.classList.add("combo-pulse");
+        restartClassAnimation(els.comboItem, "combo-pulse");
         window.setTimeout(() => els.comboItem.classList.remove("combo-pulse"), 300);
       }
 
       function showComboMilestone() {
-        const isMilestone = state.combo === 5 || (state.combo >= 10 && state.combo % 10 === 0);
-        if (!isMilestone) return;
+        if (!isComboMilestone(state.combo)) return;
 
         clearTimeout(state.comboTimer);
-        const intensity = state.combo >= 20 ? "max" : state.combo >= 10 ? "hot" : "";
+        const intensity = COMBO_BURST_CLASSES[comboTier(state.combo)];
         els.comboBurst.className = `combo-burst ${intensity}`.trim();
         els.comboBurst.textContent = `${state.combo} COMBO!`;
         void els.comboBurst.offsetWidth;
@@ -1682,7 +1709,7 @@
 
       function pulseButton(action) {
         const button = action === "up" ? els.upBtn : els.downBtn;
-        button.classList.add("pressed");
+        restartClassAnimation(button, "pressed");
         window.setTimeout(() => button.classList.remove("pressed"), 90);
       }
 
@@ -1798,23 +1825,11 @@
         const firstBeatTime = startTime + (60000 / CONFIG.startBpm) * CONFIG.approachBeats;
 
         Object.assign(state, {
+          ...createSessionState(),
           phase: "playing",
           startTime,
-          elapsedMs: 0,
-          score: 0,
-          combo: 0,
-          maxCombo: 0,
-          mistakes: 0,
-          closures: 0,
-          lastClosureScore: 0,
-          shutterLevel: CONFIG.initialShutterLevel,
-          plannedShutterLevel: CONFIG.initialShutterLevel,
-          bpm: CONFIG.startBpm,
-          notes: [],
-          beats: [],
           nextBeatTime: firstBeatTime,
-          pattern: ["up", null, "down", null, "up", null, "down", null],
-          patternIndex: 0
+          pattern: [["up", 2], ["down", 2], ["up", 2], ["down", 2]]
         });
 
         document.body.classList.remove("game-ended");
@@ -1840,9 +1855,9 @@
         clearNotes();
         document.body.classList.add("game-ended");
 
-        const previousBest = Number(localStorage.getItem("shutter-heaven-best") || 0);
+        const previousBest = Number(localStorage.getItem(STORAGE_KEYS.best) || 0);
         const isBest = state.score > previousBest;
-        if (isBest) localStorage.setItem("shutter-heaven-best", String(state.score));
+        if (isBest) localStorage.setItem(STORAGE_KEYS.best, String(state.score));
 
         els.finalTime.textContent = formatTime(state.elapsedMs);
         els.finalScore.textContent = `${state.score}회`;
@@ -1906,9 +1921,7 @@
           if (isActive && state.score < 6 && !note.suggested && progress >= .42) {
             note.suggested = true;
             const button = note.action === "up" ? els.upBtn : els.downBtn;
-            button.classList.remove("suggested");
-            void button.offsetWidth;
-            button.classList.add("suggested");
+            restartClassAnimation(button, "suggested");
           }
         });
 
@@ -1917,7 +1930,7 @@
           if (now > activeNote.targetTime + windowMs) miss(activeNote, "놓침");
         }
 
-        updateHud();
+        updateElapsedTime();
         state.frameId = requestAnimationFrame(frame);
       }
 
