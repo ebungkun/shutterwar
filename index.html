@@ -1,0 +1,1838 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#20262d">
+  <meta name="description" content="LED 신호에 맞춰 샤따를 올리고 내리는 무음 플레이 가능 캐주얼 리듬 팬게임">
+  <meta property="og:title" content="샤따 히어로">
+  <meta property="og:description" content="▲와 ▼만 알면 바로 시작하는 엡챈 샤따 관리 게임">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="mephi.webp" type="image/webp">
+  <title>샤따 히어로</title>
+  <style>
+    :root {
+      --cyan: #23e5e2;
+      --cyan-deep: #087f88;
+      --pink: #ff3d76;
+      --pink-deep: #a91449;
+      --red: #ff4c53;
+      --lime: #c8ff69;
+      --ink: #ecf5f6;
+      --muted: #91a0a5;
+      --panel: #252d34;
+      --panel-2: #1c2329;
+      --steel-1: #aeb8bb;
+      --steel-2: #788388;
+      --steel-3: #4c565b;
+      --text-sm: .75rem;
+      --text-md: .875rem;
+      --text-lg: 1rem;
+      --text-xl: 1.25rem;
+      --dock-height: 118px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #11161a;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    button { font: inherit; }
+
+    .svg-icon-sprite {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
+    .icon {
+      width: 1em;
+      height: 1em;
+      display: block;
+      flex: 0 0 auto;
+    }
+
+    .game-shell {
+      width: min(720px, 100%);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      padding-bottom: var(--dock-height);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #161c21;
+      box-shadow: 0 0 42px rgba(0, 0, 0, .5);
+    }
+
+    .topbar {
+      min-height: 54px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      border-bottom: 1px solid #3c484e;
+      background: #20272d;
+    }
+
+    .channel-avatar {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      border: 1px solid #546168;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #dfe6e7;
+    }
+
+    .title-wrap { min-width: 0; flex: 1; }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: clamp(var(--text-xl), 4.8vw, 24px);
+      line-height: 1.05;
+      letter-spacing: -.06em;
+    }
+
+    .title-wrap p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: var(--text-sm);
+    }
+
+    .sound-toggle {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      color: #dce8e9;
+      border: 1px solid #556269;
+      border-radius: 5px;
+      background: #171d22;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .sound-toggle:active { transform: scale(.94); }
+    .sound-toggle .icon { width: 22px; height: 22px; }
+    .sound-toggle[aria-pressed="false"] { color: #7f8c91; }
+    .sound-toggle:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+    .hud {
+      padding: 6px 8px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      border-bottom: 1px solid #3b464c;
+      background: #151b20;
+    }
+
+    .hud-item {
+      min-width: 0;
+      padding: 5px 3px 6px;
+      border: 1px solid #39444a;
+      border-radius: 4px;
+      background: #222a30;
+      text-align: center;
+    }
+
+    .hud-item span {
+      display: block;
+      color: var(--muted);
+      font-size: var(--text-sm);
+      font-weight: 750;
+    }
+
+    .hud-item strong {
+      display: block;
+      margin-top: 1px;
+      overflow: hidden;
+      color: #fff;
+      font-size: var(--text-lg);
+      font-variant-numeric: tabular-nums;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hud-item.mistake strong { color: #ff8a90; }
+
+    .hud-item.combo-active {
+      border-color: rgba(229, 246, 248, .58);
+      box-shadow: inset 0 0 12px rgba(229, 246, 248, .08);
+    }
+
+    .hud-item.combo-pulse strong { animation: combo-count-pop .28s ease-out; }
+
+    @keyframes combo-count-pop {
+      45% { color: #fff; text-shadow: 0 0 12px rgba(235, 253, 255, .9); transform: scale(1.28); }
+    }
+
+    .machine {
+      position: relative;
+      min-height: 0;
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: clamp(56px, 13vw, 80px) minmax(0, 1fr) clamp(56px, 13vw, 80px);
+      overflow: hidden;
+      border-inline: 5px solid #303a40;
+      background: #10161a;
+      isolation: isolate;
+    }
+
+    .rail {
+      position: relative;
+      z-index: 20;
+      overflow: hidden;
+      border-inline: 1px solid #546169;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.07), transparent 30%, rgba(0,0,0,.25)),
+        repeating-linear-gradient(to bottom, #303a40 0 12px, #242d32 12px 24px);
+      box-shadow: inset 0 0 18px rgba(0,0,0,.55);
+    }
+
+    .rail-segments {
+      position: absolute;
+      inset: 4% 25%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: .38;
+    }
+
+    .rail-segments i {
+      width: 100%;
+      aspect-ratio: 1.9;
+      display: block;
+      border: 1px solid #647279;
+      border-radius: 2px;
+      background: #89969b;
+      box-shadow: 0 0 4px rgba(196, 216, 218, .2);
+    }
+
+    .rail.beat-pulse .rail-segments i:nth-child(3n + 1) {
+      animation: beat-pulse .24s ease-out;
+    }
+
+    .rail.combo-warm .rail-segments { opacity: .48; }
+    .rail.combo-hot .rail-segments { opacity: .59; }
+    .rail.combo-max .rail-segments { opacity: .7; }
+
+    .rail.combo-warm .rail-segments i {
+      border-color: #9eacb0;
+      box-shadow: 0 0 5px rgba(229, 246, 248, .28);
+    }
+
+    .rail.combo-hot .rail-segments i {
+      border-color: #c4d0d3;
+      box-shadow: 0 0 7px rgba(229, 246, 248, .42);
+    }
+
+    .rail.combo-max .rail-segments i {
+      border-color: #e5f0f2;
+      box-shadow: 0 0 9px rgba(235, 253, 255, .58);
+    }
+
+    @keyframes beat-pulse {
+      45% { background: #dce5e7; box-shadow: 0 0 9px rgba(218,238,240,.62); }
+    }
+
+    .note {
+      position: absolute;
+      z-index: 4;
+      left: 50%;
+      top: 8%;
+      width: clamp(38px, 9vw, 52px);
+      height: clamp(38px, 9vw, 52px);
+      display: grid;
+      place-items: center;
+      border: 2px solid currentColor;
+      border-radius: 7px;
+      color: var(--cyan);
+      background: rgba(7, 46, 51, .92);
+      box-shadow: 0 0 7px currentColor, inset 0 0 12px rgba(255,255,255,.13);
+      font-weight: 1000;
+      line-height: 1;
+      transform: translate(-50%, -50%);
+      will-change: top, transform;
+      pointer-events: none;
+    }
+
+    .note .direction-icon { width: 66%; height: 66%; }
+
+    .note.down {
+      color: var(--pink);
+      background: rgba(66, 9, 34, .92);
+    }
+
+    .note.is-preview {
+      opacity: .58;
+      filter: saturate(.76) brightness(.88);
+    }
+
+    .note.is-near {
+      transform: translate(-50%, -50%) scale(1.12);
+      box-shadow: 0 0 16px currentColor, inset 0 0 15px rgba(255,255,255,.2);
+    }
+
+    .judge-line {
+      position: absolute;
+      z-index: 3;
+      left: 4px;
+      right: 4px;
+      top: 72%;
+      height: 4px;
+      transform: translateY(-50%);
+      background: #eaf6f6;
+      box-shadow: 0 0 9px rgba(235,255,255,.85);
+    }
+
+    .judge-lamp {
+      position: absolute;
+      z-index: 5;
+      left: 50%;
+      top: 72%;
+      width: clamp(44px, 10vw, 58px);
+      height: clamp(44px, 10vw, 58px);
+      display: grid;
+      place-items: center;
+      transform: translate(-50%, -50%);
+      border: 3px solid #e5eeee;
+      border-radius: 50%;
+      color: #dbe9e9;
+      background: rgba(24, 31, 35, .92);
+      box-shadow: 0 0 0 5px rgba(31,39,43,.9), 0 0 10px rgba(230,246,246,.48);
+      font-weight: 950;
+      pointer-events: none;
+    }
+
+    .judge-lamp .target-icon { width: 24px; height: 24px; }
+
+    .rail.hit-up .judge-lamp { animation: lamp-up .34s ease-out; }
+    .rail.hit-down .judge-lamp { animation: lamp-down .34s ease-out; }
+    .rail.missed .judge-lamp { animation: lamp-miss .4s ease-out; }
+    .rail.counting .judge-lamp { animation: lamp-count .3s ease-out; }
+
+    @keyframes lamp-up {
+      45% { color: #052a2f; border-color: #fff; background: var(--cyan); box-shadow: 0 0 28px var(--cyan); }
+    }
+
+    @keyframes lamp-down {
+      45% { color: #381021; border-color: #fff; background: var(--pink); box-shadow: 0 0 28px var(--pink); }
+    }
+
+    @keyframes lamp-miss {
+      35% { color: #fff; border-color: #fff; background: var(--red); box-shadow: 0 0 28px var(--red); }
+    }
+
+    @keyframes lamp-count {
+      45% { color: #263136; border-color: #fff; background: #e8f1f2; box-shadow: 0 0 22px rgba(235, 253, 255, .74); }
+    }
+
+    .rail-flow {
+      position: absolute;
+      z-index: 6;
+      left: 18%;
+      right: 18%;
+      top: 72%;
+      height: 18%;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .rail.hit-up .rail-flow {
+      background: linear-gradient(to top, transparent, var(--cyan), transparent);
+      animation: flow-up .36s ease-out;
+    }
+
+    .rail.hit-down .rail-flow {
+      background: linear-gradient(to bottom, transparent, var(--pink), transparent);
+      animation: flow-down .36s ease-out;
+    }
+
+    @keyframes flow-up {
+      from { opacity: .9; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(-250%); }
+    }
+
+    @keyframes flow-down {
+      from { opacity: .9; transform: translateY(-100%); }
+      to { opacity: 0; transform: translateY(110%); }
+    }
+
+    .board-stage {
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      background: #e8eaeb;
+    }
+
+    .board-stage::after {
+      content: "";
+      position: absolute;
+      z-index: 3;
+      inset: 34px 0 0;
+      background:
+        repeating-linear-gradient(0deg, rgba(62, 72, 77, .055) 0 1px, transparent 1px 4px),
+        linear-gradient(105deg, rgba(255,255,255,.2), transparent 42%, rgba(73,83,88,.08));
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    .board-head {
+      position: relative;
+      z-index: 4;
+      height: 34px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #596268;
+      border-bottom: 1px solid #bcc3c6;
+      background: #f6f7f7;
+      font-size: var(--text-sm);
+      font-weight: 800;
+    }
+
+    .board-head b { color: #343b40; font-size: var(--text-md); }
+
+    .board-posts {
+      position: absolute;
+      z-index: 2;
+      inset: 34px 0 0;
+      overflow: hidden;
+      color: #657076;
+      background: rgba(231, 234, 235, .58);
+      opacity: .78;
+    }
+
+    .board-post {
+      min-height: 58px;
+      padding: 9px 10px 7px;
+      border-bottom: 1px solid #cbd0d2;
+      background: rgba(255,255,255,.48);
+      animation: post-in .25s ease-out both;
+    }
+
+    @keyframes post-in {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .board-post strong {
+      display: block;
+      overflow: hidden;
+      color: #4f585d;
+      font-size: var(--text-md);
+      letter-spacing: -.025em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .board-post span {
+      display: block;
+      margin-top: 5px;
+      font-size: var(--text-sm);
+    }
+
+    .shutter-loop-video {
+      position: absolute;
+      z-index: 1;
+      inset: 34px 0 0;
+      width: 100%;
+      height: calc(100% - 34px);
+      background: #dfe3e4;
+      object-fit: cover;
+      object-position: center;
+      filter: grayscale(.72) sepia(.1) contrast(.78) brightness(1.08);
+      mix-blend-mode: multiply;
+      opacity: .38;
+      -webkit-mask-image: radial-gradient(ellipse 88% 76% at 50% 58%, #000 28%, rgba(0,0,0,.78) 66%, transparent 100%);
+      mask-image: radial-gradient(ellipse 88% 76% at 50% 58%, #000 28%, rgba(0,0,0,.78) 66%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .shutter-door {
+      position: absolute;
+      z-index: 10;
+      inset: 0;
+      border-bottom: 9px solid #3e484d;
+      background:
+        linear-gradient(90deg, rgba(255,255,255,.18), transparent 19%, rgba(0,0,0,.1) 52%, transparent 84%, rgba(255,255,255,.1)),
+        repeating-linear-gradient(to bottom, var(--steel-1) 0 14px, var(--steel-2) 14px 18px, #c2c9cb 18px 21px, var(--steel-3) 21px 24px);
+      filter: drop-shadow(0 8px 7px rgba(0,0,0,.35));
+      transition: transform 220ms cubic-bezier(.22,.8,.28,1);
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .shutter-door::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, rgba(255,255,255,.1), transparent 35%);
+    }
+
+    .shutter-door.shutter-hit-up { animation: shutter-hit-up .28s ease-out; }
+    .shutter-door.shutter-hit-down { animation: shutter-hit-down .28s ease-out; }
+    .shutter-door.shutter-missed { animation: shutter-jam .34s ease-out; }
+    .shutter-door.shutter-closure { animation: shutter-close-impact .52s ease-out; }
+    .shutter-door.shutter-perfect { filter: drop-shadow(0 8px 7px rgba(0,0,0,.35)) brightness(1.12); }
+
+    .shutter-door.shutter-perfect .shutter-handle {
+      border-color: #f5ffff;
+      box-shadow: inset 0 2px #fff, 0 0 13px rgba(235, 253, 255, .8);
+    }
+
+    .shutter-door.shutter-closure .shutter-handle {
+      background: #5e686c;
+      box-shadow: inset 0 2px #aeb8bb, 0 0 16px rgba(255, 61, 118, .72);
+    }
+
+    @keyframes shutter-hit-up {
+      38% { translate: 0 -6px; }
+      72% { translate: 0 2px; }
+    }
+
+    @keyframes shutter-hit-down {
+      38% { translate: 0 7px; }
+      72% { translate: 0 -2px; }
+    }
+
+    @keyframes shutter-jam {
+      18% { translate: -6px 2px; }
+      38% { translate: 6px 0; }
+      58% { translate: -4px 1px; }
+      78% { translate: 3px 0; }
+    }
+
+    @keyframes shutter-close-impact {
+      28% { translate: 0 9px; filter: brightness(1.16); }
+      46% { translate: 0 -3px; }
+      68% { translate: 0 2px; }
+    }
+
+    .shutter-handle {
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      width: 76px;
+      height: 18px;
+      transform: translateX(-50%);
+      border: 4px solid #3d474b;
+      border-radius: 4px;
+      background: #828d91;
+      box-shadow: inset 0 2px #bec6c8;
+    }
+
+    .shutter-status {
+      position: absolute;
+      left: 50%;
+      bottom: 45px;
+      min-width: 116px;
+      padding: 6px 10px;
+      transform: translateX(-50%) rotate(-1deg);
+      color: #394145;
+      border: 1px solid #596267;
+      background: rgba(240, 235, 200, .82);
+      text-align: center;
+      font-size: var(--text-md);
+      font-weight: 900;
+    }
+
+    .shutter-lintel {
+      position: absolute;
+      z-index: 15;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 16px;
+      border-bottom: 3px solid #3c464a;
+      background: repeating-linear-gradient(to bottom, #aab4b7 0 5px, #687379 5px 8px, #c2c9cb 8px 11px, #4f5a5f 11px 14px);
+      box-shadow: 0 3px 5px rgba(0,0,0,.25);
+    }
+
+    .feedback {
+      position: absolute;
+      z-index: 35;
+      left: 50%;
+      top: 43%;
+      min-width: 120px;
+      padding: 9px 12px;
+      transform: translate(-50%, -50%) scale(.8);
+      color: #fff;
+      border-radius: 6px;
+      background: rgba(12, 17, 20, .88);
+      text-align: center;
+      font-size: clamp(17px, 5vw, 25px);
+      font-weight: 1000;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .feedback.show { animation: feedback-pop .62s ease-out; }
+    .feedback.up { color: var(--cyan); }
+    .feedback.down { color: var(--pink); }
+    .feedback.miss { color: #ff7c82; }
+    .feedback.closure { color: #fff; background: rgba(169, 20, 73, .94); }
+
+    @keyframes feedback-pop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.72); }
+      24% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+      72% { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -76%) scale(.95); }
+    }
+
+    .combo-burst {
+      position: absolute;
+      z-index: 34;
+      left: 50%;
+      top: 25%;
+      width: max-content;
+      max-width: calc(100% - 20px);
+      padding: 7px 13px;
+      transform: translate(-50%, -50%) scale(.72);
+      color: #f3fbfc;
+      border: 1px solid rgba(232, 249, 251, .72);
+      border-radius: 999px;
+      background: rgba(26, 34, 38, .82);
+      box-shadow: 0 0 18px rgba(229, 246, 248, .24);
+      font-size: clamp(15px, 4.5vw, 22px);
+      font-weight: 1000;
+      letter-spacing: .03em;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .combo-burst.show { animation: combo-burst-pop .7s ease-out; }
+    .combo-burst.hot { box-shadow: 0 0 24px rgba(235, 253, 255, .4); }
+    .combo-burst.max { border-color: #fff; background: rgba(40, 51, 56, .9); }
+
+    @keyframes combo-burst-pop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.68); }
+      22% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+      70% { opacity: 1; transform: translate(-50%, -60%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -72%) scale(.96); }
+    }
+
+    .start-card {
+      position: absolute;
+      z-index: 45;
+      left: 50%;
+      top: 48%;
+      width: min(290px, calc(100% - 24px));
+      padding: 16px 14px;
+      transform: translate(-50%, -50%);
+      color: #eaf4f5;
+      border: 1px solid #5d6a70;
+      border-radius: 8px;
+      background: rgba(22, 29, 33, .95);
+      box-shadow: 0 12px 34px rgba(0,0,0,.42);
+      text-align: center;
+      transition: opacity .18s, transform .18s;
+    }
+
+    .start-card.hidden {
+      opacity: 0;
+      transform: translate(-50%, -46%) scale(.96);
+      pointer-events: none;
+    }
+
+    .start-icons {
+      display: flex;
+      justify-content: center;
+      gap: 9px;
+      line-height: 1;
+    }
+
+    .start-icons .direction-icon { width: 31px; height: 31px; }
+
+    .start-icons .up { color: var(--cyan); }
+    .start-icons .down { color: var(--pink); }
+
+    .start-card strong {
+      display: block;
+      margin-top: 9px;
+      font-size: var(--text-xl);
+      letter-spacing: -.04em;
+    }
+
+    .start-card p {
+      margin: 7px 0 0;
+      color: #a7b5ba;
+      font-size: var(--text-md);
+      line-height: 1.55;
+    }
+
+    .action-dock {
+      position: fixed;
+      z-index: 60;
+      left: 50%;
+      bottom: 0;
+      width: min(720px, 100%);
+      min-height: var(--dock-height);
+      padding: 8px 9px calc(9px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      border-top: 1px solid #536067;
+      background: rgba(25, 32, 37, .97);
+      box-shadow: 0 -8px 26px rgba(0,0,0,.4);
+      backdrop-filter: blur(8px);
+    }
+
+    .dock-hint {
+      min-height: 17px;
+      margin-bottom: 5px;
+      color: #aab6ba;
+      text-align: center;
+      font-size: var(--text-md);
+      font-weight: 750;
+    }
+
+    .action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .action-btn {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: inset 0 -5px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.22);
+      transition: transform .07s, filter .1s, box-shadow .07s;
+    }
+
+    .action-btn.up { background: linear-gradient(#16cfd0, #078e99); }
+    .action-btn.down { background: linear-gradient(#ff3f79, #b81750); }
+    .action-btn:active,
+    .action-btn.pressed {
+      transform: translateY(4px);
+      box-shadow: inset 0 -1px rgba(0,0,0,.2);
+    }
+
+    .action-btn.suggested { animation: button-suggest .5s ease-out; }
+
+    @keyframes button-suggest {
+      45% { filter: brightness(1.4); outline: 4px solid rgba(255,255,255,.7); }
+    }
+
+    .action-btn .direction-icon { width: clamp(28px, 8vw, 38px); height: clamp(28px, 8vw, 38px); }
+
+    .action-btn strong {
+      display: block;
+      font-size: var(--text-lg);
+      letter-spacing: -.05em;
+    }
+
+    .action-btn small {
+      display: block;
+      margin-top: 2px;
+      opacity: .72;
+      font-size: var(--text-sm);
+    }
+
+    .game-over {
+      position: fixed;
+      z-index: 100;
+      inset: 0;
+      padding: 18px;
+      display: grid;
+      place-items: center;
+      background: rgba(8, 12, 15, .78);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+
+    .game-over.show { opacity: 1; pointer-events: auto; }
+    .game-over[hidden] { display: none; }
+
+    .result-card {
+      width: min(410px, 100%);
+      overflow: hidden;
+      border: 1px solid #536168;
+      border-radius: 8px;
+      background: #20282e;
+      box-shadow: 0 22px 60px rgba(0,0,0,.55);
+    }
+
+    .result-head {
+      padding: 11px 14px;
+      color: #c8d3d6;
+      border-bottom: 1px solid #46535a;
+      background: #171e23;
+      font-size: var(--text-sm);
+      font-weight: 850;
+    }
+
+    .result-body { padding: 21px 16px 16px; text-align: center; }
+
+    .result-body h2 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -.055em;
+    }
+
+    .result-body > p {
+      margin: 7px 0 0;
+      color: #a1aeb2;
+      font-size: var(--text-md);
+    }
+
+    .result-grid {
+      margin: 18px 0 14px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border: 1px solid #46535a;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .result-item {
+      padding: 10px 5px;
+      border-right: 1px solid #46535a;
+      border-bottom: 1px solid #46535a;
+      background: #263037;
+    }
+
+    .result-item:nth-child(2n) { border-right: 0; }
+    .result-item:nth-last-child(-n + 2) { border-bottom: 0; }
+
+    .result-item span { display: block; color: #91a0a5; font-size: var(--text-sm); }
+    .result-item strong { display: block; margin-top: 3px; font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+
+    .best-line {
+      min-height: 20px;
+      margin-bottom: 8px;
+      color: var(--lime);
+      font-size: var(--text-md);
+      font-weight: 850;
+    }
+
+    .restart-btn {
+      width: 100%;
+      min-height: 52px;
+      color: #05272c;
+      border: 0;
+      border-radius: 5px;
+      background: var(--cyan);
+      box-shadow: inset 0 -4px rgba(0,0,0,.18);
+      cursor: pointer;
+      font-size: var(--text-lg);
+      font-weight: 950;
+    }
+
+    body.game-ended .action-dock { opacity: .3; filter: grayscale(1); pointer-events: none; }
+    body.game-ended .note { display: none; }
+
+    @media (max-height: 690px) {
+      :root { --dock-height: 104px; }
+      .topbar { min-height: 46px; padding-block: 4px; }
+      .channel-avatar { width: 32px; height: 32px; }
+      .title-wrap p { display: none; }
+      .hud { padding-block: 4px; }
+      .hud-item { padding-block: 3px 4px; }
+      .action-dock { padding-top: 5px; }
+      .action-btn { min-height: 64px; }
+      .action-btn small { display: none; }
+      .dock-hint { margin-bottom: 3px; }
+    }
+
+    @media (max-width: 380px) {
+      .machine { grid-template-columns: 52px minmax(0, 1fr) 52px; }
+      .sound-toggle { width: 34px; height: 34px; }
+      .action-btn { gap: 5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rail-segments i,
+      .board-post,
+      .hud-item.combo-pulse strong { animation: none; }
+      .combo-burst.show { animation: combo-burst-fade .45s ease-out; }
+      .shutter-door { transition-duration: 90ms; }
+      .shutter-door.shutter-hit-up,
+      .shutter-door.shutter-hit-down,
+      .shutter-door.shutter-missed,
+      .shutter-door.shutter-closure { animation: none; }
+    }
+
+    @keyframes combo-burst-fade {
+      20%, 75% { opacity: 1; transform: translate(-50%, -50%); }
+    }
+  </style>
+</head>
+<body>
+  <svg class="svg-icon-sprite" aria-hidden="true">
+    <symbol id="icon-direction-up" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 3 23 21H1L12 3Z"/>
+    </symbol>
+    <symbol id="icon-direction-down" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M1 3h22L12 21 1 3Z"/>
+    </symbol>
+    <symbol id="icon-target" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="icon-volume" viewBox="0 0 24 24">
+      <path d="M11 5 6 9H2v6h4l5 4V5Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+      <path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>
+    </symbol>
+    <symbol id="icon-volume-off" viewBox="0 0 24 24">
+      <path d="M11 5 6 9H2v6h4l5 4V5Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+      <path d="m16 9 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>
+    </symbol>
+  </svg>
+  <main class="game-shell">
+    <header class="topbar">
+      <img class="channel-avatar" src="mephi.webp" alt="">
+      <div class="title-wrap">
+        <h1>샤따 히어로</h1>
+        <p>엡챈 비공식 샤따 관리 시스템</p>
+      </div>
+      <button class="sound-toggle" id="soundToggle" type="button" aria-label="효과음 끄기" aria-pressed="true" title="효과음 끄기">
+        <svg class="icon" aria-hidden="true"><use href="#icon-volume"></use></svg>
+      </button>
+    </header>
+
+    <section class="hud" aria-label="게임 상태">
+      <div class="hud-item"><span>영업 시간</span><strong id="time">00:00</strong></div>
+      <div class="hud-item"><span>샤따 대응</span><strong id="score">0회</strong></div>
+      <div class="hud-item" id="comboItem"><span>콤보</span><strong id="combo">0</strong></div>
+      <div class="hud-item mistake"><span>관리 실수</span><strong id="mistakes">0 / 3</strong></div>
+    </section>
+
+    <section class="machine" aria-label="LED 샤따 리듬 게임">
+      <div class="rail beat" id="leftRail" aria-hidden="true">
+        <div class="rail-segments"></div>
+        <div class="judge-line"></div>
+        <div class="judge-lamp"><svg class="icon target-icon" aria-hidden="true"><use href="#icon-target"></use></svg></div>
+        <div class="rail-flow"></div>
+      </div>
+
+      <div class="board-stage">
+        <div class="board-head"><b>에버소울 채널</b><span>전체 · 최신순</span></div>
+        <div class="board-posts" id="boardPosts" aria-hidden="true"></div>
+        <video class="shutter-loop-video" autoplay muted loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true">
+          <source src="shutter.mp4" type="video/mp4">
+        </video>
+
+        <div class="shutter-door" id="shutter" aria-label="셔터">
+          <div class="shutter-status" id="shutterStatus">부분 영업 중</div>
+          <div class="shutter-handle"></div>
+        </div>
+        <div class="shutter-lintel"></div>
+
+        <div class="feedback" id="feedback" aria-live="polite"></div>
+        <div class="combo-burst" id="comboBurst" aria-hidden="true"></div>
+        <div class="start-card" id="startCard">
+          <div class="start-icons">
+            <svg class="icon direction-icon up" aria-hidden="true"><use href="#icon-direction-up"></use></svg>
+            <svg class="icon direction-icon down" aria-hidden="true"><use href="#icon-direction-down"></use></svg>
+          </div>
+          <strong>노트가 판정선에 닿을 때 탭</strong>
+          <p>청록 노트는 올리고, 분홍 노트는 내립니다.<br>아래 버튼 중 아무거나 눌러 시작하세요.</p>
+        </div>
+      </div>
+
+      <div class="rail beat" id="rightRail" aria-hidden="true">
+        <div class="rail-segments"></div>
+        <div class="judge-line"></div>
+        <div class="judge-lamp"><svg class="icon target-icon" aria-hidden="true"><use href="#icon-target"></use></svg></div>
+        <div class="rail-flow"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <aside class="action-dock" aria-label="샤따 조작">
+    <div class="dock-hint" id="dockHint">아무 버튼이나 눌러 시작</div>
+    <div class="action-buttons">
+      <button class="action-btn up" id="upBtn" type="button" aria-label="샤따 올리기">
+        <svg class="icon direction-icon" aria-hidden="true"><use href="#icon-direction-up"></use></svg>
+        <span><strong>샤따 올리기</strong><small>A / ←</small></span>
+      </button>
+      <button class="action-btn down" id="downBtn" type="button" aria-label="샤따 내리기">
+        <svg class="icon direction-icon" aria-hidden="true"><use href="#icon-direction-down"></use></svg>
+        <span><strong>샤따 내리기</strong><small>D / →</small></span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="game-over" id="gameOver" role="dialog" aria-modal="true" aria-labelledby="resultTitle" hidden>
+    <section class="result-card">
+      <div class="result-head">샤따 관리 결과</div>
+      <div class="result-body">
+        <h2 id="resultTitle">오늘 관리는 여기까지</h2>
+        <p>관리 실수가 3회 누적되었습니다.</p>
+        <div class="result-grid">
+          <div class="result-item"><span>영업 시간</span><strong id="finalTime">00:00</strong></div>
+          <div class="result-item"><span>샤따 대응</span><strong id="finalScore">0회</strong></div>
+          <div class="result-item"><span>최대 콤보</span><strong id="finalCombo">0</strong></div>
+          <div class="result-item"><span>완전 폐점</span><strong id="finalClosures">0회</strong></div>
+        </div>
+        <div class="best-line" id="bestLine"></div>
+        <button class="restart-btn" id="restartBtn" type="button">다시 관리하기</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const CONFIG = {
+        startBpm: 72,
+        maxBpm: 150,
+        bpmIncreaseEvery: 8,
+        bpmIncreaseAmount: 4,
+        approachBeats: 3,
+        perfectWindowMs: 140,
+        goodWindowMs: 280,
+        introGoodWindowMs: 360,
+        closureAssistAfter: 12,
+        shutterSteps: 5,
+        initialShutterLevel: 2,
+        maxMistakes: 3
+      };
+
+      const PATTERNS = {
+        easy: [
+          ["up", null, "down", null],
+          ["down", null, "up", null],
+          ["up", null, "up", "down", null],
+          ["down", null, "down", "up", null]
+        ],
+        normal: [
+          ["up", "down", null, "up"],
+          ["down", "up", null, "down"],
+          ["up", "up", null, "down"],
+          ["down", "down", null, "up"]
+        ],
+        hard: [
+          ["up", "down", "up", null],
+          ["down", "up", "down", null],
+          ["up", "up", "down", "up"],
+          ["down", "down", "up", "down"]
+        ]
+      };
+
+      const POSTS = [
+        "오늘도 출석만 하고 감",
+        "뉴비인데 질문 하나만 해도 됨?",
+        "챈에 사람은 없는데 조회수는 오르네",
+        "일일 숙제 끝낸 사람",
+        "아무튼 아직 영업 중임",
+        "새벽반 교대할 사람 구함",
+        "방주 한 자리 남음",
+        "오늘의 정령 한 장",
+        "이벤트 교환소 뭐부터 바꿈?",
+        "분수대 앞에서 주운 것"
+      ];
+
+      const AUTHORS = [
+        "새벽우체국", "익명의구원자", "야간순찰정령", "방주청소반",
+        "늦게온뉴비", "분수대비둘기", "정령상점알바", "평범한유동"
+      ];
+
+      const $ = (selector) => document.querySelector(selector);
+      const els = {
+        leftRail: $("#leftRail"),
+        rightRail: $("#rightRail"),
+        boardPosts: $("#boardPosts"),
+        shutter: $("#shutter"),
+        shutterStatus: $("#shutterStatus"),
+        feedback: $("#feedback"),
+        startCard: $("#startCard"),
+        time: $("#time"),
+        score: $("#score"),
+        combo: $("#combo"),
+        comboItem: $("#comboItem"),
+        comboBurst: $("#comboBurst"),
+        mistakes: $("#mistakes"),
+        dockHint: $("#dockHint"),
+        upBtn: $("#upBtn"),
+        downBtn: $("#downBtn"),
+        gameOver: $("#gameOver"),
+        finalTime: $("#finalTime"),
+        finalScore: $("#finalScore"),
+        finalCombo: $("#finalCombo"),
+        finalClosures: $("#finalClosures"),
+        bestLine: $("#bestLine"),
+        restartBtn: $("#restartBtn"),
+        soundToggle: $("#soundToggle")
+      };
+
+      const state = {
+        phase: "idle",
+        startTime: 0,
+        elapsedMs: 0,
+        score: 0,
+        combo: 0,
+        maxCombo: 0,
+        mistakes: 0,
+        closures: 0,
+        lastClosureScore: 0,
+        shutterLevel: CONFIG.initialShutterLevel,
+        plannedShutterLevel: CONFIG.initialShutterLevel,
+        bpm: CONFIG.startBpm,
+        notes: [],
+        beats: [],
+        nextBeatTime: 0,
+        pattern: [],
+        patternIndex: 0,
+        frameId: 0,
+        feedbackTimer: 0,
+        comboTimer: 0,
+        railTimer: 0,
+        beatTimer: 0,
+        shutterTimer: 0,
+        boardTimer: 0,
+        lastBoardTitle: "",
+        pausedAt: 0,
+        soundEnabled: localStorage.getItem("shutter-heaven-sound") !== "off"
+      };
+
+      let audioContext = null;
+      let masterGain = null;
+
+      function createIcon(name, className = "") {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.classList.add("icon", ...className.split(" ").filter(Boolean));
+        svg.setAttribute("aria-hidden", "true");
+        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+        use.setAttribute("href", `#icon-${name}`);
+        svg.append(use);
+        return svg;
+      }
+
+      function syncSoundToggle() {
+        const available = Boolean(window.AudioContext || window.webkitAudioContext);
+        els.soundToggle.disabled = !available;
+        els.soundToggle.replaceChildren(createIcon(state.soundEnabled && available ? "volume" : "volume-off"));
+        els.soundToggle.setAttribute("aria-pressed", String(state.soundEnabled && available));
+        const label = available
+          ? state.soundEnabled ? "효과음 끄기" : "효과음 켜기"
+          : "이 브라우저에서는 효과음을 지원하지 않습니다";
+        els.soundToggle.setAttribute("aria-label", label);
+        els.soundToggle.title = label;
+      }
+
+      function ensureAudio() {
+        if (!state.soundEnabled) return null;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+
+        if (!audioContext) {
+          audioContext = new AudioContextClass();
+          masterGain = audioContext.createGain();
+          masterGain.gain.value = .18;
+          const compressor = audioContext.createDynamicsCompressor();
+          compressor.threshold.value = -18;
+          compressor.knee.value = 12;
+          compressor.ratio.value = 5;
+          compressor.attack.value = .003;
+          compressor.release.value = .18;
+          masterGain.connect(compressor).connect(audioContext.destination);
+        }
+
+        if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+        return audioContext;
+      }
+
+      function playTone({ frequency, endFrequency = frequency, duration = .1, volume = .1, type = "sine", delay = 0 }) {
+        const context = ensureAudio();
+        if (!context || !masterGain) return;
+
+        const start = context.currentTime + delay;
+        const oscillator = context.createOscillator();
+        const envelope = context.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(Math.max(1, frequency), start);
+        oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), start + duration);
+        envelope.gain.setValueAtTime(.0001, start);
+        envelope.gain.exponentialRampToValueAtTime(volume, start + .008);
+        envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+        oscillator.connect(envelope).connect(masterGain);
+        oscillator.start(start);
+        oscillator.stop(start + duration + .01);
+      }
+
+      function playNoise({ duration = .09, volume = .055, filterFrequency = 900, delay = 0 } = {}) {
+        const context = ensureAudio();
+        if (!context || !masterGain) return;
+
+        const length = Math.ceil(context.sampleRate * duration);
+        const buffer = context.createBuffer(1, length, context.sampleRate);
+        const samples = buffer.getChannelData(0);
+        for (let index = 0; index < length; index += 1) {
+          samples[index] = Math.random() * 2 - 1;
+        }
+
+        const start = context.currentTime + delay;
+        const source = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const envelope = context.createGain();
+        source.buffer = buffer;
+        filter.type = "lowpass";
+        filter.frequency.value = filterFrequency;
+        filter.Q.value = .7;
+        envelope.gain.setValueAtTime(volume, start);
+        envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+        source.connect(filter).connect(envelope).connect(masterGain);
+        source.start(start);
+      }
+
+      function playStartSound() {
+        playTone({ frequency: 220, endFrequency: 290, duration: .07, volume: .055, type: "square" });
+      }
+
+      function playSuccessSound(action, perfect) {
+        if (action === "up") {
+          playTone({ frequency: perfect ? 480 : 400, endFrequency: perfect ? 820 : 610, duration: perfect ? .13 : .09, volume: perfect ? .095 : .07, type: "triangle" });
+        } else {
+          playTone({ frequency: perfect ? 760 : 650, endFrequency: perfect ? 390 : 430, duration: perfect ? .13 : .09, volume: perfect ? .095 : .07, type: "triangle" });
+        }
+        if (perfect) playTone({ frequency: 980, endFrequency: 1160, duration: .075, volume: .045, delay: .045 });
+      }
+
+      function playComboSound(combo) {
+        const milestone = combo === 5 || (combo >= 10 && combo % 10 === 0);
+        if (!milestone) return;
+        const notes = combo >= 20 ? [660, 880, 1100] : combo >= 10 ? [620, 820, 1040] : [600, 800];
+        notes.forEach((frequency, index) => {
+          playTone({ frequency, endFrequency: frequency * 1.04, duration: .105, volume: .052, type: "sine", delay: .08 + index * .055 });
+        });
+      }
+
+      function playClosureSound() {
+        playNoise({ duration: .14, volume: .065, filterFrequency: 700, delay: .16 });
+        playTone({ frequency: 145, endFrequency: 72, duration: .2, volume: .1, type: "triangle", delay: .16 });
+        playTone({ frequency: 520, endFrequency: 690, duration: .1, volume: .045, delay: .28 });
+      }
+
+      function playMissSound() {
+        playNoise({ duration: .1, volume: .06, filterFrequency: 820 });
+        playTone({ frequency: 175, endFrequency: 92, duration: .14, volume: .08, type: "sawtooth" });
+      }
+
+      function playGameOverSound() {
+        [330, 247, 165].forEach((frequency, index) => {
+          playTone({ frequency, endFrequency: frequency * .88, duration: .16, volume: .055, type: "triangle", delay: .18 + index * .13 });
+        });
+      }
+
+      function toggleSound() {
+        state.soundEnabled = !state.soundEnabled;
+        localStorage.setItem("shutter-heaven-sound", state.soundEnabled ? "on" : "off");
+
+        if (state.soundEnabled) {
+          const context = ensureAudio();
+          if (context && masterGain) {
+            masterGain.gain.cancelScheduledValues(context.currentTime);
+            masterGain.gain.setValueAtTime(.18, context.currentTime);
+            playTone({ frequency: 520, endFrequency: 720, duration: .09, volume: .07, type: "triangle" });
+          }
+        } else if (audioContext && masterGain) {
+          masterGain.gain.cancelScheduledValues(audioContext.currentTime);
+          masterGain.gain.setTargetAtTime(.0001, audioContext.currentTime, .015);
+        }
+        syncSoundToggle();
+      }
+
+      function fillRailSegments() {
+        document.querySelectorAll(".rail-segments").forEach((container) => {
+          container.replaceChildren(...Array.from({ length: 15 }, () => document.createElement("i")));
+        });
+      }
+
+      function randomOf(items) {
+        return items[Math.floor(Math.random() * items.length)];
+      }
+
+      function formatTime(ms) {
+        const seconds = Math.floor(ms / 1000);
+        return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+      }
+
+      function updateHud() {
+        els.time.textContent = formatTime(state.elapsedMs);
+        els.score.textContent = `${state.score}회`;
+        els.combo.textContent = String(state.combo);
+        els.mistakes.textContent = `${state.mistakes} / ${CONFIG.maxMistakes}`;
+      }
+
+      function setShutter(level, animate = true) {
+        state.shutterLevel = Math.max(0, Math.min(CONFIG.shutterSteps, level));
+        els.shutter.style.transitionDuration = animate ? "220ms" : "0ms";
+        els.shutter.style.transform = `translateY(${(state.shutterLevel - CONFIG.shutterSteps) * 20}%)`;
+
+        const labels = ["완전 개장", "거의 열림", "부분 영업 중", "반쯤 닫힘", "폐점 준비", "영업 종료"];
+        els.shutterStatus.textContent = labels[state.shutterLevel];
+      }
+
+      function addBoardPost(forceClosure = false) {
+        const post = document.createElement("article");
+        post.className = "board-post";
+        let title = "ㅊㅅㄴ (챈 샤따 내립니다)";
+
+        if (!forceClosure) {
+          const candidates = POSTS.filter((candidate) => candidate !== state.lastBoardTitle);
+          title = randomOf(candidates.length > 0 ? candidates : POSTS);
+          state.lastBoardTitle = title;
+        }
+
+        post.innerHTML = "<strong></strong><span></span>";
+        post.querySelector("strong").textContent = title;
+        post.querySelector("span").textContent = `${randomOf(AUTHORS)} · 방금 전 · 조회 ${3 + Math.floor(Math.random() * 80)}`;
+        els.boardPosts.prepend(post);
+
+        while (els.boardPosts.children.length > 8) {
+          els.boardPosts.lastElementChild.remove();
+        }
+      }
+
+      function scheduleBoardUpdate(delay = 3000 + Math.random() * 2200) {
+        clearTimeout(state.boardTimer);
+        state.boardTimer = window.setTimeout(() => {
+          if (state.phase === "ended") return;
+          if (!document.hidden) addBoardPost(false);
+          scheduleBoardUpdate();
+        }, delay);
+      }
+
+      function resetBoard() {
+        els.boardPosts.replaceChildren();
+        ["샤따 관리 교대 안내", "오늘도 출석만 하고 감", "뉴비 질문 하나만"].forEach((title, index) => {
+          const post = document.createElement("article");
+          post.className = "board-post";
+          post.innerHTML = "<strong></strong><span></span>";
+          post.querySelector("strong").textContent = title;
+          post.querySelector("span").textContent = `${AUTHORS[index]} · ${index + 1}분 전 · 조회 ${21 + index * 14}`;
+          els.boardPosts.append(post);
+        });
+      }
+
+      function difficultyName() {
+        if (state.score < 12) return "easy";
+        if (state.score < 28) return "normal";
+        return "hard";
+      }
+
+      function choosePattern() {
+        state.pattern = [...randomOf(PATTERNS[difficultyName()])];
+        state.patternIndex = 0;
+      }
+
+      function nextPatternStep() {
+        if (state.patternIndex >= state.pattern.length) choosePattern();
+        let action = state.pattern[state.patternIndex++];
+
+        if (action === null) return null;
+
+        const closureAssist = state.score - state.lastClosureScore >= CONFIG.closureAssistAfter;
+        if (closureAssist && state.plannedShutterLevel >= 2 && state.plannedShutterLevel < CONFIG.shutterSteps) {
+          action = "down";
+        }
+        if (state.plannedShutterLevel === 0) action = "down";
+        if (state.plannedShutterLevel === CONFIG.shutterSteps) action = "up";
+        state.plannedShutterLevel += action === "up" ? -1 : 1;
+        return action;
+      }
+
+      function beatInterval() {
+        return 60000 / state.bpm;
+      }
+
+      function createNoteElement(action) {
+        const note = document.createElement("div");
+        note.className = `note ${action}`;
+        note.append(createIcon(`direction-${action}`, "direction-icon"));
+        return note;
+      }
+
+      function createScheduledNote(action, targetTime) {
+        const spawnTime = targetTime - beatInterval() * CONFIG.approachBeats;
+        const left = createNoteElement(action);
+        const right = createNoteElement(action);
+        els.leftRail.append(left);
+        els.rightRail.append(right);
+
+        const note = {
+          action,
+          targetTime,
+          spawnTime,
+          left,
+          right,
+          judged: false
+        };
+        state.notes.push(note);
+        return note;
+      }
+
+      function fillTimeline(now) {
+        if (state.phase !== "playing") return;
+
+        const horizon = now + beatInterval() * CONFIG.approachBeats;
+        while (state.nextBeatTime <= horizon) {
+          const targetTime = state.nextBeatTime;
+          const action = nextPatternStep();
+          state.beats.push({ targetTime, action, pulsed: false });
+          if (action) createScheduledNote(action, targetTime);
+          state.nextBeatTime += beatInterval();
+        }
+      }
+
+      function currentNote() {
+        return state.notes.find((note) => !note.judged) || null;
+      }
+
+      function removeNote(note) {
+        if (!note) return;
+        note.judged = true;
+        note.left.remove();
+        note.right.remove();
+        state.notes = state.notes.filter((candidate) => candidate !== note);
+      }
+
+      function clearNotes() {
+        state.notes.forEach((note) => {
+          note.left.remove();
+          note.right.remove();
+        });
+        state.notes = [];
+      }
+
+      function setNoteAction(note, action) {
+        if (!note || note.action === action) return;
+        note.action = action;
+        [note.left, note.right].forEach((element) => {
+          element.classList.toggle("down", action === "down");
+          element.replaceChildren(createIcon(`direction-${action}`, "direction-icon"));
+        });
+      }
+
+      function reconcileFutureDirections(afterTime) {
+        let plannedLevel = state.shutterLevel;
+
+        state.beats
+          .filter((beat) => beat.targetTime > afterTime)
+          .forEach((beat) => {
+            if (!beat.action) return;
+
+            let action = beat.action;
+            if (plannedLevel === 0) action = "down";
+            if (plannedLevel === CONFIG.shutterSteps) action = "up";
+            beat.action = action;
+            setNoteAction(state.notes.find((note) => note.targetTime === beat.targetTime), action);
+            plannedLevel += action === "up" ? -1 : 1;
+          });
+
+        state.plannedShutterLevel = plannedLevel;
+      }
+
+      function pulseBeat(counting = false) {
+        clearTimeout(state.beatTimer);
+        const className = counting ? "counting" : "beat-pulse";
+        [els.leftRail, els.rightRail].forEach((rail) => {
+          rail.classList.remove("beat-pulse", "counting");
+          void rail.offsetWidth;
+          rail.classList.add(className);
+        });
+        state.beatTimer = window.setTimeout(() => {
+          els.leftRail.classList.remove(className);
+          els.rightRail.classList.remove(className);
+        }, 310);
+      }
+
+      function kickShutter(kind, perfect = false) {
+        clearTimeout(state.shutterTimer);
+        els.shutter.classList.remove(
+          "shutter-hit-up",
+          "shutter-hit-down",
+          "shutter-missed",
+          "shutter-closure",
+          "shutter-perfect"
+        );
+        void els.shutter.offsetWidth;
+        els.shutter.classList.add(kind);
+        if (perfect) els.shutter.classList.add("shutter-perfect");
+        state.shutterTimer = window.setTimeout(() => {
+          els.shutter.classList.remove(kind, "shutter-perfect");
+        }, kind === "shutter-closure" ? 560 : 360);
+      }
+
+      function showFeedback(text, kind) {
+        clearTimeout(state.feedbackTimer);
+        els.feedback.className = `feedback ${kind}`;
+        els.feedback.textContent = text;
+        void els.feedback.offsetWidth;
+        els.feedback.classList.add("show");
+        state.feedbackTimer = window.setTimeout(() => els.feedback.classList.remove("show"), 650);
+      }
+
+      function flashRails(kind) {
+        clearTimeout(state.railTimer);
+        [els.leftRail, els.rightRail].forEach((rail) => {
+          rail.classList.remove("hit-up", "hit-down", "missed");
+          void rail.offsetWidth;
+          rail.classList.add(kind);
+        });
+        state.railTimer = window.setTimeout(() => {
+          els.leftRail.classList.remove(kind);
+          els.rightRail.classList.remove(kind);
+        }, 430);
+      }
+
+      function comboTier(combo) {
+        if (combo >= 20) return "combo-max";
+        if (combo >= 10) return "combo-hot";
+        if (combo >= 5) return "combo-warm";
+        return "";
+      }
+
+      function applyComboAtmosphere() {
+        const tier = comboTier(state.combo);
+        [els.leftRail, els.rightRail].forEach((rail) => {
+          rail.classList.remove("combo-warm", "combo-hot", "combo-max");
+          if (tier) rail.classList.add(tier);
+        });
+        els.comboItem.classList.toggle("combo-active", state.combo >= 5);
+      }
+
+      function pulseComboCount() {
+        els.comboItem.classList.remove("combo-pulse");
+        void els.comboItem.offsetWidth;
+        els.comboItem.classList.add("combo-pulse");
+        window.setTimeout(() => els.comboItem.classList.remove("combo-pulse"), 300);
+      }
+
+      function showComboMilestone() {
+        const isMilestone = state.combo === 5 || (state.combo >= 10 && state.combo % 10 === 0);
+        if (!isMilestone) return;
+
+        clearTimeout(state.comboTimer);
+        const intensity = state.combo >= 20 ? "max" : state.combo >= 10 ? "hot" : "";
+        els.comboBurst.className = `combo-burst ${intensity}`.trim();
+        els.comboBurst.textContent = `${state.combo} COMBO!`;
+        void els.comboBurst.offsetWidth;
+        els.comboBurst.classList.add("show");
+        state.comboTimer = window.setTimeout(() => els.comboBurst.classList.remove("show"), 720);
+      }
+
+      function updateComboEffects(success = false) {
+        applyComboAtmosphere();
+        if (success) {
+          pulseComboCount();
+          showComboMilestone();
+        } else {
+          clearTimeout(state.comboTimer);
+          els.comboBurst.classList.remove("show");
+        }
+      }
+
+      function pulseButton(action) {
+        const button = action === "up" ? els.upBtn : els.downBtn;
+        button.classList.add("pressed");
+        window.setTimeout(() => button.classList.remove("pressed"), 90);
+      }
+
+      function updateDifficulty() {
+        const steps = Math.floor(state.score / CONFIG.bpmIncreaseEvery);
+        state.bpm = Math.min(CONFIG.maxBpm, CONFIG.startBpm + steps * CONFIG.bpmIncreaseAmount);
+      }
+
+      function succeed(note, offset) {
+        const { action, targetTime } = note;
+        removeNote(note);
+
+        state.score += 1;
+        state.combo += 1;
+        state.maxCombo = Math.max(state.maxCombo, state.combo);
+        const movement = action === "up" ? -1 : 1;
+        setShutter(state.shutterLevel + movement);
+        updateDifficulty();
+        updateComboEffects(true);
+
+        const perfect = Math.abs(offset) <= CONFIG.perfectWindowMs;
+        const isClosure = state.shutterLevel === CONFIG.shutterSteps;
+        playSuccessSound(action, perfect);
+        playComboSound(state.combo);
+        showFeedback(perfect ? "딱!" : "좋아!", action);
+        flashRails(action === "up" ? "hit-up" : "hit-down");
+        kickShutter(isClosure ? "shutter-closure" : `shutter-hit-${action}`, perfect);
+
+        if (isClosure) {
+          state.closures += 1;
+          state.lastClosureScore = state.score;
+          addBoardPost(true);
+          playClosureSound();
+          window.setTimeout(() => showFeedback("ㅊㅅㄴ +1", "closure"), 230);
+          reconcileFutureDirections(targetTime);
+        }
+
+        updateHud();
+      }
+
+      function miss(note, reason = "놓침") {
+        if (!note || state.phase !== "playing") return;
+        const targetTime = note.targetTime;
+        removeNote(note);
+
+        state.mistakes += 1;
+        state.combo = 0;
+        updateComboEffects(false);
+        playMissSound();
+        showFeedback(reason, "miss");
+        flashRails("missed");
+        kickShutter("shutter-missed");
+        updateHud();
+
+        if (state.mistakes >= CONFIG.maxMistakes) {
+          finishGame();
+        } else {
+          reconcileFutureDirections(targetTime);
+        }
+      }
+
+      function handleAction(action) {
+        pulseButton(action);
+
+        if (state.phase === "idle") {
+          startGame();
+          return;
+        }
+
+        if (state.phase !== "playing") return;
+
+        const note = currentNote();
+        if (!note) {
+          els.dockHint.textContent = "흰 박자는 쉬는 박자";
+          return;
+        }
+
+        const now = performance.now();
+        const offset = now - note.targetTime;
+        const windowMs = state.score < 6 ? CONFIG.introGoodWindowMs : CONFIG.goodWindowMs;
+
+        if (offset < -windowMs) {
+          els.dockHint.textContent = "노트가 판정선에 닿을 때!";
+          return;
+        }
+
+        if (Math.abs(offset) <= windowMs) {
+          if (action === note.action) {
+            succeed(note, offset);
+          } else {
+            miss(note, "반대 방향!");
+          }
+        } else if (offset > windowMs) {
+          miss(note, "놓침");
+        }
+      }
+
+      function startGame() {
+        ensureAudio();
+        playStartSound();
+        cancelAnimationFrame(state.frameId);
+        clearTimeout(state.feedbackTimer);
+        clearTimeout(state.railTimer);
+        clearTimeout(state.beatTimer);
+        clearTimeout(state.shutterTimer);
+        clearTimeout(state.comboTimer);
+        clearNotes();
+
+        const startTime = performance.now();
+        const firstBeatTime = startTime + (60000 / CONFIG.startBpm) * CONFIG.approachBeats;
+
+        Object.assign(state, {
+          phase: "playing",
+          startTime,
+          elapsedMs: 0,
+          score: 0,
+          combo: 0,
+          maxCombo: 0,
+          mistakes: 0,
+          closures: 0,
+          lastClosureScore: 0,
+          shutterLevel: CONFIG.initialShutterLevel,
+          plannedShutterLevel: CONFIG.initialShutterLevel,
+          bpm: CONFIG.startBpm,
+          notes: [],
+          beats: [],
+          nextBeatTime: firstBeatTime,
+          pattern: ["up", null, "down", null, "up", null, "down", null],
+          patternIndex: 0
+        });
+
+        document.body.classList.remove("game-ended");
+        els.gameOver.classList.remove("show");
+        els.gameOver.hidden = true;
+        els.startCard.classList.add("hidden");
+        els.dockHint.textContent = "노트가 판정선에 닿을 때 탭";
+        setShutter(CONFIG.initialShutterLevel, false);
+        resetBoard();
+        scheduleBoardUpdate(1800);
+        updateHud();
+        updateComboEffects(false);
+
+        fillTimeline(startTime);
+        state.frameId = requestAnimationFrame(frame);
+      }
+
+      function finishGame() {
+        state.phase = "ended";
+        playGameOverSound();
+        cancelAnimationFrame(state.frameId);
+        clearTimeout(state.boardTimer);
+        clearNotes();
+        document.body.classList.add("game-ended");
+
+        const previousBest = Number(localStorage.getItem("shutter-heaven-best") || 0);
+        const isBest = state.score > previousBest;
+        if (isBest) localStorage.setItem("shutter-heaven-best", String(state.score));
+
+        els.finalTime.textContent = formatTime(state.elapsedMs);
+        els.finalScore.textContent = `${state.score}회`;
+        els.finalCombo.textContent = String(state.maxCombo);
+        els.finalClosures.textContent = `${state.closures}회`;
+        els.bestLine.textContent = isBest ? "새 최고 기록!" : `최고 대응 ${previousBest}회`;
+        els.gameOver.hidden = false;
+        els.gameOver.classList.add("show");
+        els.restartBtn.focus();
+      }
+
+      function pauseGame() {
+        if (state.phase !== "playing") return;
+        state.phase = "paused";
+        state.pausedAt = performance.now();
+        cancelAnimationFrame(state.frameId);
+        els.dockHint.textContent = "화면으로 돌아오면 계속됩니다";
+      }
+
+      function resumeGame() {
+        if (state.phase !== "paused") return;
+        const pausedFor = performance.now() - state.pausedAt;
+        state.startTime += pausedFor;
+        state.nextBeatTime += pausedFor;
+        state.notes.forEach((note) => {
+          note.targetTime += pausedFor;
+          note.spawnTime += pausedFor;
+        });
+        state.beats.forEach((beat) => { beat.targetTime += pausedFor; });
+        state.phase = "playing";
+        els.dockHint.textContent = "노트가 판정선에 닿을 때 탭";
+        state.frameId = requestAnimationFrame(frame);
+      }
+
+      function frame(now) {
+        if (state.phase !== "playing") return;
+        state.elapsedMs = now - state.startTime;
+        fillTimeline(now);
+        state.beats.forEach((beat) => {
+          if (!beat.pulsed && now >= beat.targetTime) {
+            beat.pulsed = true;
+            pulseBeat(false);
+          }
+        });
+        state.beats = state.beats.filter((beat) => beat.targetTime >= now - 1000);
+
+        const activeNote = currentNote();
+        state.notes.forEach((note) => {
+          const duration = note.targetTime - note.spawnTime;
+          const progress = Math.max(0, Math.min(1.12, (now - note.spawnTime) / duration));
+          const top = 8 + progress * 64;
+          note.left.style.top = `${top}%`;
+          note.right.style.top = `${top}%`;
+          const isActive = note === activeNote;
+          const near = isActive && Math.abs(now - note.targetTime) <= CONFIG.goodWindowMs;
+          note.left.classList.toggle("is-near", near);
+          note.right.classList.toggle("is-near", near);
+          note.left.classList.toggle("is-preview", !isActive);
+          note.right.classList.toggle("is-preview", !isActive);
+
+          if (isActive && state.score < 6 && !note.suggested && progress >= .42) {
+            note.suggested = true;
+            const button = note.action === "up" ? els.upBtn : els.downBtn;
+            button.classList.remove("suggested");
+            void button.offsetWidth;
+            button.classList.add("suggested");
+          }
+        });
+
+        if (state.phase === "playing" && activeNote) {
+          const windowMs = state.score < 6 ? CONFIG.introGoodWindowMs : CONFIG.goodWindowMs;
+          if (now > activeNote.targetTime + windowMs) miss(activeNote, "놓침");
+        }
+
+        updateHud();
+        state.frameId = requestAnimationFrame(frame);
+      }
+
+      function onKeyDown(event) {
+        if (event.repeat) return;
+        if (["a", "A", "ArrowLeft"].includes(event.key)) {
+          event.preventDefault();
+          handleAction("up");
+        }
+        if (["d", "D", "ArrowRight"].includes(event.key)) {
+          event.preventDefault();
+          handleAction("down");
+        }
+      }
+
+      els.upBtn.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        handleAction("up");
+      });
+      els.upBtn.addEventListener("click", (event) => {
+        if (event.detail === 0) handleAction("up");
+      });
+      els.downBtn.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        handleAction("down");
+      });
+      els.downBtn.addEventListener("click", (event) => {
+        if (event.detail === 0) handleAction("down");
+      });
+      els.restartBtn.addEventListener("click", startGame);
+      els.soundToggle.addEventListener("click", toggleSound);
+      document.addEventListener("keydown", onKeyDown);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) pauseGame();
+        else resumeGame();
+      });
+
+      fillRailSegments();
+      syncSoundToggle();
+      resetBoard();
+      scheduleBoardUpdate(1800);
+      setShutter(CONFIG.initialShutterLevel, false);
+      updateHud();
+    })();
+  </script>
+</body>
+</html>
