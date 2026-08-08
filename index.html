@@ -316,6 +316,86 @@
 
     .judge-lamp .target-icon { width: 24px; height: 24px; }
 
+    .hit-burst {
+      position: absolute;
+      z-index: 8;
+      left: 50%;
+      top: 72%;
+      width: 0;
+      height: 0;
+      color: var(--cyan);
+      pointer-events: none;
+    }
+
+    .hit-burst.down { color: var(--pink); }
+
+    .burst-core,
+    .burst-ring,
+    .burst-particle {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+    }
+
+    .burst-core {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 8px #fff, 0 0 20px currentColor, 0 0 34px currentColor;
+      animation: burst-core .34s ease-out both;
+    }
+
+    .burst-ring {
+      width: 44px;
+      height: 44px;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      box-shadow: 0 0 9px currentColor, inset 0 0 7px currentColor;
+      animation: burst-ring .48s ease-out both;
+    }
+
+    .burst-particle {
+      width: var(--size);
+      height: var(--size);
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 3px #fff, 0 0 7px #fff, 0 0 13px currentColor;
+      animation: burst-particle .62s cubic-bezier(.12,.72,.2,1) var(--delay) both;
+    }
+
+    .burst-particle.shard {
+      height: calc(var(--size) * 2.4);
+      border-radius: 1px;
+    }
+
+    .hit-burst.tier-2 .burst-core,
+    .hit-burst.tier-3 .burst-core { width: 22px; height: 22px; }
+
+    .hit-burst.tier-3 .burst-ring { border-width: 3px; }
+
+    @keyframes burst-core {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.25); }
+      24% { opacity: 1; transform: translate(-50%, -50%) scale(1.28); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); }
+    }
+
+    @keyframes burst-ring {
+      0% { opacity: .95; transform: translate(-50%, -50%) scale(.35); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.75); }
+    }
+
+    @keyframes burst-particle {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+      16% { opacity: 1; }
+      68% { opacity: .82; }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--rotate)) scale(.15);
+      }
+    }
+
     .rail.hit-up .judge-lamp { animation: lamp-up .34s ease-out; }
     .rail.hit-down .judge-lamp { animation: lamp-down .34s ease-out; }
     .rail.missed .judge-lamp { animation: lamp-miss .4s ease-out; }
@@ -864,6 +944,7 @@
       .shutter-door.shutter-hit-down,
       .shutter-door.shutter-missed,
       .shutter-door.shutter-closure { animation: none; }
+      .hit-burst { display: none; }
     }
 
     @keyframes combo-burst-fade {
@@ -1043,6 +1124,17 @@
         "새벽우체국", "익명의구원자", "야간순찰정령", "방주청소반",
         "늦게온뉴비", "분수대비둘기", "정령상점알바", "평범한유동"
       ];
+
+      const HIT_MESSAGES = {
+        perfect: {
+          up: ["딱!", "샤따 올려!", "챈샤올!"],
+          down: ["딱!", "샤따 내려!", "챈샤낼!"]
+        },
+        good: {
+          up: ["좋아!", "샤따 올려!", "챈샤올!"],
+          down: ["좋아!", "샤따 내려!", "챈샤낼!"]
+        }
+      };
 
       const $ = (selector) => document.querySelector(selector);
       const els = {
@@ -1482,6 +1574,12 @@
         state.feedbackTimer = window.setTimeout(() => els.feedback.classList.remove("show"), 650);
       }
 
+      function hitFeedback(action, perfect) {
+        const messages = HIT_MESSAGES[perfect ? "perfect" : "good"][action];
+        const freshMessages = messages.filter((message) => message !== els.feedback.textContent);
+        return randomOf(freshMessages.length > 0 ? freshMessages : messages);
+      }
+
       function flashRails(kind) {
         clearTimeout(state.railTimer);
         rails.forEach((rail) => {
@@ -1492,6 +1590,47 @@
         state.railTimer = window.setTimeout(() => {
           rails.forEach((rail) => rail.classList.remove(kind));
         }, 430);
+      }
+
+      function clearHitBursts() {
+        rails.forEach((rail) => rail.querySelectorAll(".hit-burst").forEach((burst) => burst.remove()));
+      }
+
+      function spawnHitBurst(action, perfect, combo) {
+        const tier = combo >= 20 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0;
+        const particleCount = perfect || tier > 0 ? 6 + tier * 2 : 0;
+
+        rails.forEach((rail) => {
+          const burst = document.createElement("div");
+          burst.className = `hit-burst ${action} tier-${tier}`;
+
+          const core = document.createElement("span");
+          core.className = "burst-core";
+          burst.append(core);
+
+          if (perfect || tier > 0) {
+            const ring = document.createElement("span");
+            ring.className = "burst-ring";
+            burst.append(ring);
+          }
+
+          for (let index = 0; index < particleCount; index += 1) {
+            const particle = document.createElement("span");
+            const angle = (Math.PI * 2 * index) / particleCount + (Math.random() - .5) * .28;
+            const distance = 27 + tier * 7 + Math.random() * 14;
+            particle.className = `burst-particle${index % 3 === 0 ? " shard" : ""}`;
+            particle.style.setProperty("--x", `${Math.cos(angle) * distance}px`);
+            particle.style.setProperty("--y", `${Math.sin(angle) * distance}px`);
+            particle.style.setProperty("--size", `${4 + tier * .8 + Math.random() * 2.5}px`);
+            particle.style.setProperty("--delay", `${Math.random() * .045}s`);
+            particle.style.setProperty("--rotate", `${angle * 180 / Math.PI + 90}deg`);
+            burst.append(particle);
+          }
+
+          rail.append(burst);
+          window.setTimeout(() => burst.remove(), 720);
+        });
+
       }
 
       function comboTier(combo) {
@@ -1568,8 +1707,9 @@
         const isClosure = state.shutterLevel === CONFIG.shutterSteps;
         playSuccessSound(action, perfect);
         playComboSound(state.combo);
-        showFeedback(perfect ? "딱!" : "좋아!", action);
+        showFeedback(hitFeedback(action, perfect), action);
         flashRails(action === "up" ? "hit-up" : "hit-down");
+        spawnHitBurst(action, perfect, state.combo);
         kickShutter(isClosure ? "shutter-closure" : `shutter-hit-${action}`, perfect);
 
         if (isClosure) {
@@ -1592,6 +1732,7 @@
         state.mistakes += 1;
         state.combo = 0;
         updateComboEffects(false);
+        clearHitBursts();
         playMissSound();
         showFeedback(reason, "miss");
         flashRails("missed");
@@ -1651,6 +1792,7 @@
         clearTimeout(state.shutterTimer);
         clearTimeout(state.comboTimer);
         clearNotes();
+        clearHitBursts();
 
         const startTime = performance.now();
         const firstBeatTime = startTime + (60000 / CONFIG.startBpm) * CONFIG.approachBeats;
