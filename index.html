@@ -13,15 +13,11 @@
   <style>
     :root {
       --cyan: #23e5e2;
-      --cyan-deep: #087f88;
       --pink: #ff3d76;
-      --pink-deep: #a91449;
       --red: #ff4c53;
       --lime: #c8ff69;
       --ink: #ecf5f6;
       --muted: #91a0a5;
-      --panel: #252d34;
-      --panel-2: #1c2329;
       --steel-1: #aeb8bb;
       --steel-2: #788388;
       --steel-3: #4c565b;
@@ -126,8 +122,6 @@
       border: 1px solid #556269;
       border-radius: 5px;
       background: #171d22;
-      font-size: 18px;
-      line-height: 1;
       cursor: pointer;
     }
 
@@ -268,8 +262,6 @@
       color: var(--cyan);
       background: rgba(7, 46, 51, .92);
       box-shadow: 0 0 7px currentColor, inset 0 0 12px rgba(255,255,255,.13);
-      font-weight: 1000;
-      line-height: 1;
       transform: translate(-50%, -50%);
       will-change: top, transform;
       pointer-events: none;
@@ -319,7 +311,6 @@
       color: #dbe9e9;
       background: rgba(24, 31, 35, .92);
       box-shadow: 0 0 0 5px rgba(31,39,43,.9), 0 0 10px rgba(230,246,246,.48);
-      font-weight: 950;
       pointer-events: none;
     }
 
@@ -328,7 +319,6 @@
     .rail.hit-up .judge-lamp { animation: lamp-up .34s ease-out; }
     .rail.hit-down .judge-lamp { animation: lamp-down .34s ease-out; }
     .rail.missed .judge-lamp { animation: lamp-miss .4s ease-out; }
-    .rail.counting .judge-lamp { animation: lamp-count .3s ease-out; }
 
     @keyframes lamp-up {
       45% { color: #052a2f; border-color: #fff; background: var(--cyan); box-shadow: 0 0 28px var(--cyan); }
@@ -340,10 +330,6 @@
 
     @keyframes lamp-miss {
       35% { color: #fff; border-color: #fff; background: var(--red); box-shadow: 0 0 28px var(--red); }
-    }
-
-    @keyframes lamp-count {
-      45% { color: #263136; border-color: #fff; background: #e8f1f2; box-shadow: 0 0 22px rgba(235, 253, 255, .74); }
     }
 
     .rail-flow {
@@ -1085,6 +1071,7 @@
         restartBtn: $("#restartBtn"),
         soundToggle: $("#soundToggle")
       };
+      const rails = [els.leftRail, els.rightRail];
 
       const state = {
         phase: "idle",
@@ -1294,9 +1281,18 @@
         els.shutterStatus.textContent = labels[state.shutterLevel];
       }
 
-      function addBoardPost(forceClosure = false) {
+      function createBoardPost(title, meta) {
         const post = document.createElement("article");
         post.className = "board-post";
+        const heading = document.createElement("strong");
+        const details = document.createElement("span");
+        heading.textContent = title;
+        details.textContent = meta;
+        post.append(heading, details);
+        return post;
+      }
+
+      function addBoardPost(forceClosure = false) {
         let title = "ㅊㅅㄴ (챈 샤따 내립니다)";
 
         if (!forceClosure) {
@@ -1305,9 +1301,10 @@
           state.lastBoardTitle = title;
         }
 
-        post.innerHTML = "<strong></strong><span></span>";
-        post.querySelector("strong").textContent = title;
-        post.querySelector("span").textContent = `${randomOf(AUTHORS)} · 방금 전 · 조회 ${3 + Math.floor(Math.random() * 80)}`;
+        const post = createBoardPost(
+          title,
+          `${randomOf(AUTHORS)} · 방금 전 · 조회 ${3 + Math.floor(Math.random() * 80)}`
+        );
         els.boardPosts.prepend(post);
 
         while (els.boardPosts.children.length > 8) {
@@ -1327,12 +1324,10 @@
       function resetBoard() {
         els.boardPosts.replaceChildren();
         ["샤따 관리 교대 안내", "오늘도 출석만 하고 감", "뉴비 질문 하나만"].forEach((title, index) => {
-          const post = document.createElement("article");
-          post.className = "board-post";
-          post.innerHTML = "<strong></strong><span></span>";
-          post.querySelector("strong").textContent = title;
-          post.querySelector("span").textContent = `${AUTHORS[index]} · ${index + 1}분 전 · 조회 ${21 + index * 14}`;
-          els.boardPosts.append(post);
+          els.boardPosts.append(createBoardPost(
+            title,
+            `${AUTHORS[index]} · ${index + 1}분 전 · 조회 ${21 + index * 14}`
+          ));
         });
       }
 
@@ -1386,16 +1381,12 @@
           targetTime,
           spawnTime,
           left,
-          right,
-          judged: false
+          right
         };
         state.notes.push(note);
-        return note;
       }
 
       function fillTimeline(now) {
-        if (state.phase !== "playing") return;
-
         const horizon = now + beatInterval() * CONFIG.approachBeats;
         while (state.nextBeatTime <= horizon) {
           const targetTime = state.nextBeatTime;
@@ -1407,12 +1398,11 @@
       }
 
       function currentNote() {
-        return state.notes.find((note) => !note.judged) || null;
+        return state.notes[0] || null;
       }
 
       function removeNote(note) {
         if (!note) return;
-        note.judged = true;
         note.left.remove();
         note.right.remove();
         state.notes = state.notes.filter((candidate) => candidate !== note);
@@ -1454,17 +1444,15 @@
         state.plannedShutterLevel = plannedLevel;
       }
 
-      function pulseBeat(counting = false) {
+      function pulseBeat() {
         clearTimeout(state.beatTimer);
-        const className = counting ? "counting" : "beat-pulse";
-        [els.leftRail, els.rightRail].forEach((rail) => {
-          rail.classList.remove("beat-pulse", "counting");
+        rails.forEach((rail) => {
+          rail.classList.remove("beat-pulse");
           void rail.offsetWidth;
-          rail.classList.add(className);
+          rail.classList.add("beat-pulse");
         });
         state.beatTimer = window.setTimeout(() => {
-          els.leftRail.classList.remove(className);
-          els.rightRail.classList.remove(className);
+          rails.forEach((rail) => rail.classList.remove("beat-pulse"));
         }, 310);
       }
 
@@ -1496,14 +1484,13 @@
 
       function flashRails(kind) {
         clearTimeout(state.railTimer);
-        [els.leftRail, els.rightRail].forEach((rail) => {
+        rails.forEach((rail) => {
           rail.classList.remove("hit-up", "hit-down", "missed");
           void rail.offsetWidth;
           rail.classList.add(kind);
         });
         state.railTimer = window.setTimeout(() => {
-          els.leftRail.classList.remove(kind);
-          els.rightRail.classList.remove(kind);
+          rails.forEach((rail) => rail.classList.remove(kind));
         }, 430);
       }
 
@@ -1516,7 +1503,7 @@
 
       function applyComboAtmosphere() {
         const tier = comboTier(state.combo);
-        [els.leftRail, els.rightRail].forEach((rail) => {
+        rails.forEach((rail) => {
           rail.classList.remove("combo-warm", "combo-hot", "combo-max");
           if (tier) rail.classList.add(tier);
         });
@@ -1755,7 +1742,7 @@
         state.beats.forEach((beat) => {
           if (!beat.pulsed && now >= beat.targetTime) {
             beat.pulsed = true;
-            pulseBeat(false);
+            pulseBeat();
           }
         });
         state.beats = state.beats.filter((beat) => beat.targetTime >= now - 1000);
@@ -1783,7 +1770,7 @@
           }
         });
 
-        if (state.phase === "playing" && activeNote) {
+        if (activeNote) {
           const windowMs = state.score < 6 ? CONFIG.introGoodWindowMs : CONFIG.goodWindowMs;
           if (now > activeNote.targetTime + windowMs) miss(activeNote, "놓침");
         }
@@ -1804,20 +1791,18 @@
         }
       }
 
-      els.upBtn.addEventListener("pointerdown", (event) => {
-        event.preventDefault();
-        handleAction("up");
-      });
-      els.upBtn.addEventListener("click", (event) => {
-        if (event.detail === 0) handleAction("up");
-      });
-      els.downBtn.addEventListener("pointerdown", (event) => {
-        event.preventDefault();
-        handleAction("down");
-      });
-      els.downBtn.addEventListener("click", (event) => {
-        if (event.detail === 0) handleAction("down");
-      });
+      function bindActionButton(button, action) {
+        button.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          handleAction(action);
+        });
+        button.addEventListener("click", (event) => {
+          if (event.detail === 0) handleAction(action);
+        });
+      }
+
+      bindActionButton(els.upBtn, "up");
+      bindActionButton(els.downBtn, "down");
       els.restartBtn.addEventListener("click", startGame);
       els.soundToggle.addEventListener("click", toggleSound);
       document.addEventListener("keydown", onKeyDown);
